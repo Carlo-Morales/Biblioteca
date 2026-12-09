@@ -29,7 +29,7 @@ El código vive en `backend/app/` (paquete `app`, imports absolutos `from app.x 
 - `alembic/env.py` migra la base del `.env`, o la que se le pase desde Python en `config.attributes["url"]` (así migra `conftest.py` la base de pruebas).
 - `backend/semilla.py` siembra el catálogo de ejemplo y a la bibliotecaria solo si la base está vacía.
 - En las pruebas, cada una corre en una transacción que se deshace al final (`join_transaction_mode="create_savepoint"`), y `obtener_sesion` se sustituye con `app.dependency_overrides`.
-- `docs/contrato-api.md` es el contrato de la API para el front; si cambia una ruta o un mensaje, actualízalo.
+- `docs/contrato-api.md` es el contrato de la API para el front; si cambia una ruta o un mensaje, actualízalo y vuelve a pegarlo en `docs/prompt-front-claude-design.md`, que tiene una copia (paso 1, para Claude Design) y el prompt para implementar el diseño (paso 2, para Claude Code).
 
 ## Reglas del proyecto
 

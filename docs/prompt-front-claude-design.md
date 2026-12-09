@@ -1,6 +1,12 @@
-<!-- Prompt para Claude Design. Copia desde la línea "Diseña el front..." hasta el final.
-     El contrato de abajo es una copia de docs/contrato-api.md: si el contrato cambia,
-     vuelve a pegarlo aquí. -->
+<!-- Prompts del front, en el orden en que se usan:
+     Paso 1 (Claude Design): copia desde "Diseña el front…" hasta el final del contrato,
+     justo antes de "Paso 2".
+     Paso 2 (Claude Code): cuando Claude Design te dé su comando para Claude Code, ponlo
+     en lugar de "[aquí va el comando copiado de Claude Design]" y pega todo el paso 2
+     en Claude Code.
+     El contrato es una copia de docs/contrato-api.md: si cambia, vuelve a pegarlo aquí. -->
+
+# Paso 1 · Prompt para Claude Design
 
 Diseña el front de "Biblioteca Inadaptados", una app web en español conectada a la API cuyo contrato te pego abajo. No inventes campos ni endpoints: usa solo los del contrato.
 
@@ -23,6 +29,11 @@ Diseña el front de "Biblioteca Inadaptados", una app web en español conectada 
 - Autor o editorial que no existe (`400`)
 - Libro con préstamos que no se puede borrar (`409`, explicado en palabras de persona)
 - Sesión vencida (`401`: regresa a iniciar sesión con un aviso)
+
+### Precisiones para que el diseño encaje con la API real:
+- **Tres mensajes de `401`:** "Correo o contraseña incorrectos" sale al iniciar sesión y va dentro del formulario. "Falta el token: inicia sesión" y "Token inválido o vencido" salen en las rutas que escriben: ahí se regresa a iniciar sesión, y el aviso puede distinguir si nunca inició sesión o si la sesión venció.
+- **El `422` trae `loc`:** dice en qué campo está el error, para poner el mensaje junto a él. Si `loc` es solo `["body"]` o trae una posición numérica, el error es del formulario entero y el aviso va arriba de él.
+- **Cómo se va a construir:** el front real será HTML, CSS y JavaScript sin build y sin frameworks (nada de React, Node ni npm), servido por FastAPI en `/`. Diseña algo que se pueda implementar así, tal cual.
 
 ### Estilo y Estética:
 - Limpio y legible, para usarse en el mostrador de una biblioteca, en computadora y en celular.
@@ -92,3 +103,28 @@ Todos responden `{"detail": "<mensaje>"}`, salvo el `422`. Si aplican varios, ga
 | falta un campo (también `username` o `password` del login) o el cuerpo | `missing` | `Este campo es obligatorio` |
 | el cuerpo no es un objeto (por ejemplo, una lista) | `model_attributes_type` | `Debe ser un objeto JSON` |
 | JSON mal escrito | `json_invalid` | `El cuerpo no es un JSON válido` |
+
+---
+
+# Paso 2 · Integrar Claude Design con Claude Code
+
+[aquí va el comando copiado de Claude Design]
+
+Implementa ese diseño así:
+- HTML, CSS y JavaScript sin build, sin Node, sin npm y sin frameworks: backend/app/web/index.html,
+  app.js y estilos.css.
+- FastAPI los sirve con StaticFiles en http://127.0.0.1:8000/. Monta el front después de declarar
+  todas las rutas de la API, para que /libros, /login, /autores y /editoriales sigan contestando
+  JSON.
+- El JavaScript llama a la API con rutas relativas (/libros, no http://...), usando solo lo que dice
+  docs/contrato-api.md.
+- El login manda username y password como formulario a /login, guarda el token en sessionStorage y
+  lo manda como Authorization: Bearer en las rutas que escriben. Si la API responde 401, regresa a
+  iniciar sesión con un aviso.
+- Cada error de la API se muestra con su mensaje, en el lugar donde ocurrió.
+- Pinta los datos de la API con textContent, nunca con innerHTML: así un nombre de libro con
+  HTML no puede ejecutar código ni robar el token.
+- No cambies el comportamiento de ningún endpoint. Si el diseño pide algo que la API no tiene,
+  dímelo en lugar de inventarlo.
+- Corre pytest al final: las 52 pruebas de antes tienen que seguir pasando. Agrega una que
+  compruebe que / devuelve el HTML y /libros sigue devolviendo JSON.
