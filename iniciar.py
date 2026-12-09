@@ -9,6 +9,7 @@ particular), por eso funciona igual en Windows, macOS y Linux.
 """
 
 import argparse
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -51,6 +52,26 @@ def confirmar_borrado(nombre_base: str) -> bool:
     return respuesta.strip().lower() in {"si", "sí"}
 
 
+def variables_de_la_terminal(nombres, entorno) -> list[str]:
+    """De los nombres de configuración, los que también están en la terminal.
+
+    Recibe el entorno como parámetro (en lugar de leer os.environ aquí) para
+    poder probarla con un diccionario. Compara sin distinguir mayúsculas,
+    igual que pydantic-settings.
+    """
+    definidas = {nombre.upper() for nombre in entorno}
+    return [nombre.upper() for nombre in nombres if nombre.upper() in definidas]
+
+
+def avisar_variables_de_la_terminal(nombres: list[str]) -> None:
+    print("Ojo: estas variables vienen de tu terminal y ganan sobre el .env:")
+    for nombre in nombres:
+        print(f"  - {nombre}")
+    print("Si no quieres usarlas, bórralas (macOS/Linux: unset NOMBRE;")
+    print("Windows PowerShell: Remove-Item Env:NOMBRE) y quítalas de tu perfil.")
+    print()
+
+
 def tiene_tablas_sin_alembic(url: str) -> bool:
     """True si la base tiene tablas que no creó Alembic (p. ej. con create_all)."""
     from sqlalchemy import create_engine, inspect
@@ -80,10 +101,16 @@ def main() -> int:
         return 1
 
     try:
-        from app.config import configuracion
+        from app.config import Configuracion, configuracion
     except ValidationError as error:
         print(f"Tu .env tiene valores que faltan o no sirven:\n{error}")
         return 1
+
+    # Se avisa antes de tocar la base: con --desde-cero, una URL de la terminal
+    # podría apuntar a una base distinta de la que dice tu .env.
+    desde_terminal = variables_de_la_terminal(Configuracion.model_fields, os.environ)
+    if desde_terminal:
+        avisar_variables_de_la_terminal(desde_terminal)
 
     from app.basedatos import (
         Sesion,
