@@ -1,5 +1,5 @@
-from excepciones import LibroNoEncontradoError
-from modelos import Libro
+from app.excepciones import LibroNoEncontradoError
+from app.modelos import Libro
 
 
 class Catalogo:

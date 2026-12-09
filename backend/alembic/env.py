@@ -1,15 +1,20 @@
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import create_engine, pool
 
-import modelos
+from app import modelos  # noqa: F401  (registra las tablas en Base.metadata)
 from alembic import context
-from basedatos import URL_BASE_DE_DATOS, Base
+from app.basedatos import Base
+from app.config import configuracion
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
-config.set_main_option("sqlalchemy.url", URL_BASE_DE_DATOS)
+# Desde la terminal (`alembic upgrade head`) se migra la base del .env. Desde
+# Python (conftest.py, iniciar.py) se puede pedir otra con attributes["url"].
+# La URL se usa directo y no pasa por alembic.ini: así ningún secreto queda
+# en ese archivo y un "%" de la contraseña no confunde a configparser.
+url = config.attributes.get("url", configuracion.url_base_de_datos)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
@@ -40,7 +45,6 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = config.get_main_option("sqlalchemy.url")
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -59,11 +63,7 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
+    connectable = create_engine(url, poolclass=pool.NullPool)
 
     with connectable.connect() as connection:
         context.configure(

@@ -3,7 +3,7 @@ from datetime import date
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from basedatos import Base
+from app.basedatos import Base
 
 
 class Autor(Base):
@@ -108,12 +108,13 @@ class Prestamo(Base):
         return f"<Préstamo usuario = {self.usuario_id} libro = {self.libro_id}>"
 
 class Bibliotecario(Base):
-    _tablename_ = "bibliotecarios"
+    __tablename__ = "bibliotecarios"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     nombre: Mapped[str] = mapped_column(String(100))
-    truno: Mapped[str] = mapped_column(String(20))
+    turno: Mapped[str] = mapped_column(String(20))
     correo: Mapped[str] = mapped_column(String(120), unique=True)
     contrasena_hash: Mapped[str] = mapped_column(String(80))
-    def _repr_(self):
+
+    def __repr__(self):
         return f"<Bibliotecario {self.id}: {self.correo}>"

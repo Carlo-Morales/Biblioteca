@@ -1,6 +1,18 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class AutorLeer(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    nombre: str
+
+
+class EditorialLeer(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    nombre: str
+
+
 class LibroLeer(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -25,5 +37,6 @@ class LibroActualizar(LibroCrear):
     pass
 
 class Token(BaseModel):
-    acces_token : str
+    # access_token y token_type son los nombres que exige el estándar OAuth2.
+    access_token : str
     token_type : str = "bearer"
