@@ -13,3 +13,9 @@ __pycache__/
 
 # Permisos locales de Claude Code (son de cada persona)
 .claude/settings.local.json
+
+# Worktrees de Claude Code: copias de trabajo locales en otra rama
+.claude/worktrees/
+
+# Archivos que macOS crea en cada carpeta
+.DS_Store

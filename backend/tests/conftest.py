@@ -4,10 +4,28 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
+from app import ia
 from app.api import app
 from app.basedatos import aplicar_migraciones, crear_base_si_no_existe, obtener_sesion
 from app.config import configuracion
 from semilla import sembrar_si_esta_vacia
+
+
+@pytest.fixture(autouse=True)
+def sin_gemini(monkeypatch):
+    """Ninguna prueba llama a Gemini de verdad ni gasta créditos.
+
+    autouse=True la aplica a todas las pruebas sin pedirla. Borra la key
+    aunque el .env tenga una real, y si algo intentara crear el cliente de
+    Gemini, la prueba falla en lugar de salir a internet. monkeypatch deshace
+    los dos cambios al terminar cada prueba.
+    """
+    monkeypatch.setattr(configuracion, "gemini_api_key", None)
+
+    def cliente_prohibido(api_key):
+        pytest.fail("Una prueba intentó crear el cliente real de Gemini")
+
+    monkeypatch.setattr(ia, "_crear_cliente", cliente_prohibido)
 
 
 def misma_base(url_a: str, url_b: str) -> bool:

@@ -1,9 +1,10 @@
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.basedatos import obtener_sesion
 from app.catalogo import Catalogo
@@ -13,9 +14,17 @@ from app.esquemas import (
     LibroActualizar,
     LibroCrear,
     LibroLeer,
+    PeticionRecomendacion,
+    RecomendacionLeer,
     Token,
 )
-from app.excepciones import LibroNoEncontradoError
+from app.excepciones import ErrorDelProveedorIA, LibroNoEncontradoError
+from app.ia import (
+    MAXIMO_DE_RECOMENDACIONES,
+    LibroParaRecomendar,
+    Recomendacion,
+    recomendar,
+)
 from app.modelos import Autor, Bibliotecario, Editorial, Libro
 from app.seguridad import bibliotecario_actual, crear_token, verificar_contrasena
 from app.validacion import responder_datos_invalidos
@@ -128,5 +137,81 @@ def borrar_libro(libro_id: int, sesion: Session = Depends(obtener_sesion)):
         raise HTTPException (status_code = 409, detail = f"El libro {libro_id} tiene {len(libro.prestamos)} préstamos")
     sesion.delete(libro)
     sesion.commit()
+
+
+# Tipo de la función que recomienda: recibe el gusto y el catálogo.
+Recomendador = Callable[[str, list[LibroParaRecomendar]], list[Recomendacion]]
+
+
+def obtener_recomendador() -> Recomendador:
+    """Entrega la función que le pregunta a Gemini.
+
+    Es una dependencia para que las pruebas la sustituyan con
+    app.dependency_overrides por una falsa y nunca llamen a Gemini.
+    """
+    return recomendar
+
+
+def quedarse_con_las_del_catalogo(
+    sugerencias: list[Recomendacion], libros: list[Libro]
+) -> list[RecomendacionLeer]:
+    # El modelo puede inventar un libro_id o repetir uno: solo pasan los que
+    # están en el catálogo, una vez cada uno y como máximo 3.
+    nombres = {libro.id: libro.nombre for libro in libros}
+    elegidas: list[RecomendacionLeer] = []
+    vistos: set[int] = set()
+    for sugerencia in sugerencias:
+        if sugerencia.libro_id not in nombres or sugerencia.libro_id in vistos:
+            continue
+        vistos.add(sugerencia.libro_id)
+        elegidas.append(
+            RecomendacionLeer(
+                libro_id=sugerencia.libro_id,
+                nombre=nombres[sugerencia.libro_id],
+                motivo=sugerencia.motivo,
+            )
+        )
+        if len(elegidas) == MAXIMO_DE_RECOMENDACIONES:
+            break
+    return elegidas
+
+
+@app.post(
+    "/recomendaciones", response_model = list[RecomendacionLeer],
+    dependencies = [Depends(bibliotecario_actual)],
+)
+def recomendar_libros(
+    peticion: PeticionRecomendacion,
+    sesion: Session = Depends(obtener_sesion),
+    recomendador: Recomendador = Depends(obtener_recomendador),
+):
+    # joinedload trae autor y editorial en la misma consulta; sin él habría
+    # una consulta extra por cada libro (el problema "N+1").
+    libros = (
+        sesion.query(Libro)
+        .options(joinedload(Libro.autor), joinedload(Libro.editorial))
+        .order_by(Libro.id)
+        .all()
+    )
+    if not libros:
+        raise HTTPException(
+            status_code = 404,
+            detail = "El catálogo está vacío: no hay libros que recomendar",
+        )
+
+    catalogo = [
+        LibroParaRecomendar(
+            id = libro.id,
+            nombre = libro.nombre,
+            autor = libro.autor.nombre,
+            editorial = libro.editorial.nombre,
+        )
+        for libro in libros
+    ]
+    try:
+        sugerencias = recomendador(peticion.gusto, catalogo)
+    except ErrorDelProveedorIA as error:
+        raise HTTPException(status_code = error.codigo, detail = error.mensaje)
+    return quedarse_con_las_del_catalogo(sugerencias, libros)
 #FastApi: publica la Api
 #Uvicorn: Levanta la Api

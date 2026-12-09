@@ -1,8 +1,8 @@
 # Biblioteca Inadaptados
 
-API de una biblioteca escolar, hecha en el curso de Programación Orientada a Objetos de Instituto Inadaptados. Cualquiera puede consultar el catálogo de libros sin cuenta; la bibliotecaria inicia sesión (JWT) para dar de alta, editar y dar de baja libros.
+API de una biblioteca escolar, hecha en el curso de Programación Orientada a Objetos de Instituto Inadaptados. Cualquiera puede consultar el catálogo de libros sin cuenta; la bibliotecaria inicia sesión (JWT) para dar de alta, editar y dar de baja libros, y para pedirle al Recomendador del mostrador (Gemini) hasta 3 libros del catálogo para un lector.
 
-Está hecha con FastAPI, SQLAlchemy 2, Alembic, PostgreSQL y pytest. El front (HTML, CSS y JavaScript sin build) todavía está en diseño: por ahora `http://127.0.0.1:8000/` responde 404 y la API se prueba desde `/docs`.
+Está hecha con FastAPI, SQLAlchemy 2, Alembic, PostgreSQL, pytest y el SDK oficial de Gemini (`google-genai`). El front (HTML, CSS y JavaScript sin build) todavía está en diseño: por ahora `http://127.0.0.1:8000/` responde 404 y la API se prueba desde `/docs`.
 
 ## Requisitos
 
@@ -18,6 +18,7 @@ Está hecha con FastAPI, SQLAlchemy 2, Alembic, PostgreSQL y pytest. El front (H
    - macOS y Linux: `python3 -m venv .venv` y luego `source .venv/bin/activate`
 3. Instala las dependencias: `pip install -r backend/requirements.txt`
 4. Crea tu `.env`: corre `python iniciar.py` una vez (lo copia de `.env.example`) y cambia cada `CAMBIA_ESTO`. Para la `CLAVE_SECRETA` genera una con `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+5. (Opcional) Para el recomendador, agrega tu `GEMINI_API_KEY` al `.env`: ver [El Recomendador del mostrador](#el-recomendador-del-mostrador). Sin ella todo lo demás funciona.
 
 ## Cómo correrlo
 
@@ -44,6 +45,23 @@ pytest
 
 Las pruebas usan su propia base (`URL_BASE_DE_PRUEBAS`): la crean, la migran y la siembran solas, y cada prueba deshace lo que escribe. No hace falta tener la API encendida ni preparar nada a mano.
 
+Ninguna prueba llama a Gemini: las del recomendador usan un recomendador falso, y `tests/conftest.py` borra la `GEMINI_API_KEY` en todas las pruebas. Así `pytest` no necesita key ni gasta créditos.
+
+## El Recomendador del mostrador
+
+`POST /recomendaciones` (con sesión iniciada) recibe lo que busca un lector, por ejemplo `{"gusto": "le gustó Pedro Páramo, quiere algo corto y mexicano"}`, y devuelve hasta 3 libros del catálogo, cada uno con una frase de por qué. Detalles y errores en el [contrato](docs/contrato-api.md).
+
+Para usarlo necesitas una API key de Gemini:
+
+1. Entra a https://aistudio.google.com/apikey con tu cuenta de Google.
+2. Crea una key con **Create API key** y cópiala.
+3. Pégala en tu `.env`: `GEMINI_API_KEY=tu-key`. Nunca en el código ni en un commit.
+4. Reinicia la API (`Ctrl+C` y `python iniciar.py`).
+
+Sin key, `POST /recomendaciones` responde `503` y el resto de la API funciona igual.
+
+**Ojo con los datos del lector.** En el nivel gratuito, Google puede usar lo que se le manda para mejorar sus productos, y personas pueden revisarlo. En `gusto` escribe solo gustos; nunca el nombre ni otros datos personales del lector.
+
 ## Estructura
 
 ```
@@ -52,7 +70,7 @@ Biblioteca/
 ├── .env.example        plantilla de la configuración (el .env real no se sube)
 ├── docs/               contrato de la API y prompts del front
 └── backend/
-    ├── app/            la API: rutas, modelos, esquemas, seguridad y configuración
+    ├── app/            la API: rutas, modelos, esquemas, seguridad, configuración y el recomendador (ia.py)
     ├── alembic/        migraciones de la base de datos
     ├── tests/          pruebas de pytest
     ├── semilla.py      libros de ejemplo y la cuenta de la bibliotecaria
@@ -75,5 +93,7 @@ Biblioteca/
 | `MINUTOS_VIGENCIA` | Minutos que dura un token antes de vencer | `30` |
 | `CORREO_BIBLIOTECARIA` | Correo de la bibliotecaria que crea la semilla | `ximena@inadaptados.mx` |
 | `CONTRASENA_BIBLIOTECARIA` | Su contraseña (en la base solo se guarda el hash bcrypt) | `una-contraseña-larga` |
+| `GEMINI_API_KEY` | Key de Gemini para el recomendador; opcional (sin ella, `503`) | se consigue en https://aistudio.google.com/apikey |
+| `MODELO_GEMINI` | Modelo de Gemini que usa el recomendador | `gemini-3.5-flash-lite` |
 
 Si una variable con el mismo nombre está definida en tu terminal, esa gana sobre la del `.env`; `iniciar.py` te avisa cuando pasa.

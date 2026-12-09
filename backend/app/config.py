@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Este archivo vive en biblioteca/backend/app/: tres niveles arriba está la raíz,
@@ -28,6 +28,11 @@ class Configuracion(BaseSettings):
     minutos_vigencia: int = Field(default=30, ge=1)
     correo_bibliotecaria: str
     contrasena_bibliotecaria: str
+    # La key de Gemini es opcional: sin ella la API arranca igual y solo
+    # /recomendaciones responde 503. SecretStr se imprime como '**********',
+    # así la key no se filtra si alguien muestra la configuración en un log.
+    gemini_api_key: SecretStr | None = None
+    modelo_gemini: str = Field(default="gemini-3.5-flash-lite", min_length=1)
 
 
 configuracion = Configuracion()
