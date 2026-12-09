@@ -1,0 +1,15 @@
+# Entorno virtual: se recrea con pip install -r requirements.txt
+.venv/
+
+# Bytecode que Python genera solo
+__pycache__/
+*.pyc
+
+# Secretos: el .env nunca se sube (se comparte .env.example)
+.env
+
+# Caché de pytest
+.pytest_cache/
+
+# Permisos locales de Claude Code (son de cada persona)
+.claude/settings.local.json
